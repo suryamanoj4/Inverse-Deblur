@@ -107,6 +107,7 @@ Only M1 and M3 train end-to-end networks; M2 learns a prior and runs a per-image
 │   ├── analyze_spectral_loss.py # Phase 3: gain per unseen kernel vs. spectral loss
 │   ├── analyze_phase2.py / analyze_phase3.py / stats_phase3.py # tables and paired tests
 │   ├── analyze_final_tables.py / make_final_figures.py # final report: CIs, families, cost, figures
+│   ├── analyze_m3_phase1.py # M3 on the Phase 1 views (texture, H3, LPIPS, families)
 │   └── ...              # Phase 1 analysis, figure and dataset scripts
 ├── report/              # final deck, reports, generated data/figures
 │   ├── final_presentation.pptx, final_presentation_deck.js
@@ -320,6 +321,11 @@ PSNR is the mean over σ > 0. The full tables, figures and paired statistics are
   about 2–4× less under a small white-box attack on M2 itself; reversed at σ = 1.
 - **σ = 0 is an inverse crime** (Wiener 100.5 dB, 12.6 dB after 8-bit rounding) and is excluded
   from every claim.
+- **With M3 (trained in Phase 2 on the same cells):** the verdicts do not change. USRNet keeps its
+  gain under mismatch (+5.60 → +5.51 / +4.83 dB), its lead over NAFNet shrinks with noise, and its
+  deep prior beats EPLL by about 0.27 dB at every texture level (H2 still not supported). Under
+  NAFNet's perturbation it sits between NAFNet and EPLL at σ ≥ 5 and is the most stable at σ = 1
+  (`scripts/analyze_m3_phase1.py`).
 - **Overfitting check** (`scripts/analyze_overfit.py`, `report/nafnet_overfitting.pdf`): NAFNet
   does not memorise its training images (train−test gap −0.04 dB vs. −0.08 dB for the EPLL
   control) but does overfit the training kernels.

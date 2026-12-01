@@ -371,8 +371,11 @@ Mean over $\sigma\in\{1,5,15,25\}/255$. Δ is the change from $P_1$; “gain” 
 | ADMM-EPLL | M2 | 27.43 | 27.08 | −0.35 | 25.38 | −2.05 | +5.33 | +5.24 | +4.60 |
 | U-Net | M1 | 26.80 | 24.48 | −2.32 | 23.24 | −3.56 | +4.70 | +2.64 | +2.45 |
 | NAFNet | M1 | 27.48 | 24.57 | −2.91 | 23.28 | −4.20 | +5.38 | +2.73 | +2.49 |
+| USRNet (Phase 2) | M3 | 27.70 | 27.35 | −0.35 | 25.61 | −2.09 | +5.60 | +5.51 | +4.83 |
+| ISTA-Net (Phase 2) | M3 | 25.92 | 25.63 | −0.29 | 23.98 | −1.94 | +3.82 | +3.79 | +3.19 |
+| LISTA (Phase 2) | M3 | 23.99 | 23.79 | −0.20 | 22.75 | −1.24 | +1.89 | +1.95 | +1.96 |
 
-The M2 solvers keep almost all of their gain on unseen kernels: ADMM-EPLL goes from +5.33 dB on $P_1$ to +5.24 dB on $P_2$-interp and +4.60 dB on the unseen defocus family. NAFNet’s gain halves, from +5.38 to +2.73 and +2.49 dB, and U-Net behaves the same way. The two architectures differ by about 0.7 dB on $P_1$ but by less than 0.1 dB on $P_2$: under mismatch, the better architecture does not help.
+The M2 solvers keep almost all of their gain on unseen kernels: ADMM-EPLL goes from +5.33 dB on $P_1$ to +5.24 dB on $P_2$-interp and +4.60 dB on the unseen defocus family. NAFNet’s gain halves, from +5.38 to +2.73 and +2.49 dB, and U-Net behaves the same way. The two architectures differ by about 0.7 dB on $P_1$ but by less than 0.1 dB on $P_2$: under mismatch, the better architecture does not help. The M3 rows were added after Phase 2 trained the unrolled networks on the same cells (30k iterations, the protocol's M3 budget): USRNet, a deep prior inside a solver, keeps its gain like ADMM-EPLL (+5.60 → +5.51 / +4.83 dB) and is the most accurate method on every set.
 
 ### 4.1 Where M1 fails
 
@@ -411,7 +414,7 @@ For a consistent estimate this is about $\sigma\times255$.
 | $P_2$-extrap | 15 | 19.46 | 14.13 | 14.71 | 14.73 | 14.95 | 14.90 |
 | $P_2$-extrap | 25 | 34.40 | 23.25 | 24.39 | 24.28 | 24.41 | 24.38 |
 
-A restoration consistent with the observation should leave a residual close to the noise level $\sigma$. On $P_1$, FISTA-TV, ADMM-EPLL and both networks are close to it. Under mismatch at low noise, the M1 outputs are inconsistent with the observation: at $\sigma=1/255$ on $P_2$-interp, NAFNet’s residual is 3.9, against 0.9 for FISTA-TV and ADMM-EPLL. In other words, the network returns an image that, re-blurred with the true kernel, does not reproduce what was observed. The M2 solvers enforce this consistency by construction.
+A restoration consistent with the observation should leave a residual close to the noise level $\sigma$. On $P_1$, FISTA-TV, ADMM-EPLL and both networks are close to it. Under mismatch at low noise, the M1 outputs are inconsistent with the observation: at $\sigma=1/255$ on $P_2$-interp, NAFNet’s residual is 3.9, against 0.9 for FISTA-TV and ADMM-EPLL. In other words, the network returns an image that, re-blurred with the true kernel, does not reproduce what was observed. The M2 solvers enforce this consistency by construction, and so does M3: USRNet's residual at σ = 1/255 is 0.93 / 0.95 / 0.97 on $P_1$ / $P_2$-interp / $P_2$-extrap.
 
 ---
 
@@ -486,7 +489,9 @@ Each test image gets one texture score, the mean gradient magnitude of its sharp
 - **The learned GMM's margin over TV also shrinks slightly with texture** (+0.80 → +0.62 dB on $P_1$), again against H2's prediction for the classical prior ladder.
 - **Under kernel mismatch, texture plays no role.** The 2.1–2.6 dB deficit of NAFNet is the same in every tercile ($p=0.23$ and $0.7$).
 
-**Verdict:** H2 is not supported for M1 vs. M2. Mean gradient magnitude is a simple texture measure, and M3 (the other deep-prior arm) was not trained at the time, so this is a statement about the arms tested here.
+**Verdict:** H2 is not supported for M1 vs. M2. Mean gradient magnitude is a simple texture measure.
+
+**With M3 (Phase 2).** M3 lets us test H2 as stated, a deep prior against a shallow one with the same physics. USRNet beats ADMM-EPLL by +0.28 / +0.27 / +0.27 dB on the low / medium / high texture terciles of $P_1$ (Spearman ρ = −0.04 between texture and USRNet − EPLL, p = 0.59; the same holds on both $P_2$ sets). The deep prior helps everywhere, not specifically on texture, so H2 stays unsupported. USRNet's lead over NAFNet grows from +0.13 dB (low texture) to +0.32 dB (high texture) on $P_1$, the weak in-distribution texture effect seen for EPLL. (`scripts/analyze_m3_phase1.py`)
 
 ---
 
@@ -522,7 +527,9 @@ Perturbation size (mean RMS, /255 units): ε=0.5% → 0.64, ε=1% → 1.27, ε=2
 - **In absolute terms ADMM-EPLL stays ahead everywhere.** Its PSNR after the attack is higher than NAFNet's after the attack in every row, by 0.25 to 8.1 dB.
 - **Caveat.** This is a transfer attack: η is NAFNet's worst case, not ADMM-EPLL's. Phase 2 added a white-box check (2C-7). A small white-box check attacks M2 through a reduced-iteration copy of its own solver (same 10 images, 6 $P_1$ kernels, σ = 5 and 15, ε = 1%): ADMM-EPLL then drops 4.39 / 1.29 dB and FISTA-TV 2.29 / 1.05 dB, against 8.55 / 3.46 dB for NAFNet under its own attack. M2 stays more stable, but by about 2–4×, not up to 17×. The result shows that NAFNet's adversarial directions do not carry over to the physics-aware solver; it is not a worst-case bound for M2.
 
-**Verdict:** H3 is supported at $\sigma\ge5/255$. At $\sigma=1/255$ it is supported in distribution (92% of cells) but not under kernel mismatch (38–41%). M3 is needed to attribute this to A-awareness rather than prior depth; the result is a transfer attack, not a per-method worst-case bound.
+**Verdict:** H3 is supported at $\sigma\ge5/255$. At $\sigma=1/255$ it is supported in distribution (92% of cells) but not under kernel mismatch (38–41%). The result is a transfer attack, not a per-method worst-case bound.
+
+**With M3 (Phase 2).** A rerun of the same attack also fed the perturbed observation to USRNet (same 10 images, ε = 1%). On $P_2$-interp at σ = 5/15/25 the drops are NAFNet 5.01 / 2.65 / 1.80 dB, USRNet 2.95 / 1.11 / 0.72 dB and ADMM-EPLL 2.11 / 0.56 / 0.37 dB (this rerun's numbers differ slightly from Table 10). USRNet sits between the two arms, so physics-awareness gives most of the stability and the shallow GMM prior adds some of its own. At σ = 1/255 USRNet is the most stable of the three (7.08 vs. 8.76 for EPLL and 9.06 dB for NAFNet).
 
 ---
 
@@ -556,6 +563,7 @@ LPIPS (lower is better) on the seeded 50-image test subset used for the $K$-swee
 - **Under mismatch, the physics-aware solvers win perceptually, and FISTA-TV is best.** FISTA-TV has the lowest LPIPS in every $P_2$ row except $P_2$-interp at σ = 1, where ADMM-EPLL is ahead by 0.006 (on $P_2$-extrap at σ = 1 the two tie at 0.215). Averaged over σ > 0, FISTA-TV scores 0.281 on $P_2$-interp and 0.364 on $P_2$-extrap, against 0.368 and 0.507 for NAFNet.
 - **PSNR and LPIPS rank the two M2 solvers differently.** ADMM-EPLL beats FISTA-TV by 0.4–1.2 dB in PSNR in every row of Table 1, but FISTA-TV has the better LPIPS at every σ ≥ 5/255, on $P_1$ as well. A likely reason: the EPLL estimate averages many overlapping patch reconstructions, which lowers the squared error but smooths fine detail, while TV keeps sharp edges, which LPIPS rewards. The gap is largest at high noise (e.g. 0.477 vs. 0.600 on $P_2$-extrap at σ = 25).
 - **U-Net is perceptually slightly better than NAFNet under mismatch** (0.350 vs. 0.368 on $P_2$-interp), although NAFNet is better on $P_1$.
+- **With M3 (Phase 2).** USRNet's LPIPS is 0.257 / 0.272 / 0.403 on $P_1$ / $P_2$-interp / $P_2$-extrap: close to NAFNet in distribution, the best of all methods on $P_2$-interp, and second to FISTA-TV on $P_2$-extrap. ISTA-Net (0.341 / 0.347 / 0.499) and LISTA (0.493 / 0.492 / 0.610) are worse.
 
 ---
 
@@ -592,20 +600,20 @@ Test PSNR (dB). The λ values tuned for $\sigma=0$ are kept.
 5. **The metric changes the ranking, but not the mismatch conclusion.** Perceptually (LPIPS) the networks win clearly on the training kernels, where PSNR calls a tie. Under kernel mismatch the physics-aware solvers win by both metrics: ADMM-EPLL by PSNR, FISTA-TV by LPIPS.
 6. **Physics-awareness buys stability when the noise model leaves room for it.** At σ ≥ 5/255, NAFNet's adversarial perturbations barely affect ADMM-EPLL; at σ = 1/255 the weakly regularised solver amplifies them under mismatch, although it remains more stable in distribution.
 
-### Hypothesis scorecard (M1 vs. M2; M3 results in the final report)
+### Hypothesis scorecard (M1 vs. M2, and with M3 from Phase 2)
 
-| Hypothesis | Prediction | Result |
-|---|---|---|
-| **H1** — physics-awareness pays off as information degrades | Gap widens with kernel mismatch | **Supported**: EPLL goes from tied to +2–6 dB (Sections 2, 4) |
-| | Gap widens with noise | **Not supported**: EPLL's advantage shrinks as noise grows (Table 1) |
-| | Gap widens with texture | **Not supported / reverses**: NAFNet's lead goes from +0.15 dB on low-texture images to −0.04 dB on high-texture images; EPLL is relatively better on textured images (Section 6) |
-| **H2** — prior depth matters most on texture | Deep prior wins on texture | **Not supported**: NAFNet's lead comes from smooth images (Section 6) |
-| **H3** — A-awareness buys stability | M2 resists perturbations that break M1 | **Supported at σ ≥ 5/255** (2–17× smaller drop; 99–100% of cells). At σ = 1/255: in-distribution yes (92% of cells), mismatch no (38–41%). Transfer attack only (Section 7) |
+| Hypothesis | Prediction | Result (M1 vs. M2) | With M3 (USRNet) |
+|---|---|---|---|
+| **H1** — physics-awareness pays off as information degrades | Gap widens with kernel mismatch | **Supported**: EPLL goes from tied to +2–6 dB (Sections 2, 4) | **Supported**: keeps its gain (+5.60 → +5.51 / +4.83 dB) |
+| | Gap widens with noise | **Not supported**: EPLL's advantage shrinks as noise grows (Table 1) | **Not supported**: lead over NAFNet on $P_1$ shrinks from +0.91 (σ = 1) to −0.08 dB (σ = 25) |
+| | Gap widens with texture | **Not supported / reverses**: NAFNet's lead goes from +0.15 dB on low-texture images to −0.04 dB on high-texture images; EPLL is relatively better on textured images (Section 6) | **Weak**: lead over NAFNet +0.13 → +0.32 dB from low to high texture, in distribution only |
+| **H2** — prior depth matters most on texture | Deep prior wins on texture | **Not supported**: NAFNet's lead comes from smooth images (Section 6) | **Not supported**: deep prior beats EPLL by ~0.27 dB at every texture level (ρ = −0.04) |
+| **H3** — A-awareness buys stability | M2 resists perturbations that break M1 | **Supported at σ ≥ 5/255** (2–17× smaller drop; 99–100% of cells). At σ = 1/255: in-distribution yes (92% of cells), mismatch no (38–41%). Transfer attack only (Section 7) | **Partly**: drop between NAFNet and EPLL at σ ≥ 5 (2.95 vs. 5.01 / 2.11 dB at σ = 5); most stable at σ = 1 |
 
 ### Fairness and limitations
 
 - **M2 is given the true $k$ and $\sigma$** (non-blind), and its $\lambda$ is tuned per noise level on val. This is the intended contrast between the arms, not a confound. A blind or estimated-kernel M2 is not evaluated.
-- **M3 (unrolled, physics-aware networks) is not part of this report.** It was trained in Phase 2 to separate physics-awareness from prior depth (§11).
+- **M3 (unrolled, physics-aware networks) was trained in Phase 2**, after this comparison; its results on the same cells are added where noted (Tables 4, the texture, H3 and LPIPS sections, the scorecard). The full M3 analysis is in the final report.
 - **H3 is a transfer attack** on 10 test images. A small white-box check attacks M2 through a reduced-iteration copy of its own solver (same 10 images, 6 $P_1$ kernels, σ = 5 and 15, ε = 1%): ADMM-EPLL then drops 4.39 / 1.29 dB and FISTA-TV 2.29 / 1.05 dB, against 8.55 / 3.46 dB for NAFNet under its own attack. M2 stays more stable, but by about 2–4×, not up to 17×.
 - The noise model is synthetic Gaussian with circular boundaries; real blur (GoPro) is not evaluated.
 - Each model was trained once (one seed); differences of a few tenths of a dB between M1 variants should be read with that in mind.
@@ -677,9 +685,9 @@ The raw per-cell evaluation CSVs and the `sigma0_quantized` CSVs used by `script
 ### Status
 
 - **M1 + M2:** complete comparison, reported above.
-- **M3:** trained and evaluated in Phase 2 (see below); not part of the tables in this report.
+- **M3:** trained and evaluated in Phase 2 (see below); added to Table 4, the texture, H3 and LPIPS sections and the scorecard.
 - **H2:** texture analysis done (Section 6); not supported.
-- **H3:** transfer attack run on all three PSF sets (Section 7); supported at σ ≥ 5/255. At σ = 1/255 it holds in distribution (92% of cells) but not under kernel mismatch (38–41%). M3 is needed to attribute this to A-awareness rather than prior depth.
+- **H3:** transfer attack run on all three PSF sets (Section 7); supported at σ ≥ 5/255. At σ = 1/255 it holds in distribution (92% of cells) but not under kernel mismatch (38–41%). With M3, USRNet sits between NAFNet and EPLL: physics gives most of the stability (Section 7).
 - **LPIPS:** all methods on the 50-image test subset (Section 8).
 - **σ=0:** excluded from headline averages; 8-bit check reported. Future runs should quantize observations or add a noise floor to the protocol.
 - **Overfitting check (after the mid-evaluation):** NAFNet scored on 20 training vs 20 test images under identical conditions shows no memorisation (gap −0.04 dB vs −0.08 dB for the EPLL control); `scripts/analyze_overfit.py`, `report/nafnet_overfitting.pdf`.
