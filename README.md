@@ -10,7 +10,6 @@ Project documentation for a controlled study of image deblurring as an inverse-f
 - Final report: [`report/final_report.pdf`](report/final_report.pdf)
 - Final presentation: [`report/final_presentation.pptx`](report/final_presentation.pptx)
   (built by `report/final_presentation_deck.js`)
-- Phase 1 (M1 vs. M2, protocol v1) report: [`report/study_report.md`](report/study_report.md)
 - Phase 3 pre-registration and outcome: [`vault/Phase 3 Pre-registration.md`](vault/Phase%203%20Pre-registration.md)
 
 **Main finding.** Knowing the kernel is not enough; where it enters the network decides
@@ -109,10 +108,9 @@ Only M1 and M3 train end-to-end networks; M2 learns a prior and runs a per-image
 │   ├── analyze_final_tables.py / make_final_figures.py # final report: CIs, families, cost, figures
 │   ├── analyze_m3_phase1.py # M3 on the Phase 1 views (texture, H3, LPIPS, families)
 │   └── ...              # Phase 1 analysis, figure and dataset scripts
-├── report/              # final deck, reports, generated data/figures
+├── report/              # final report and deck, generated data/figures
 │   ├── final_presentation.pptx, final_presentation_deck.js
 │   ├── final_report.pdf
-│   ├── study_report.md  # Phase 1 report (protocol v1, M1 vs. M2)
 │   └── generated/       # numbers.json, phase2.json, phase3.json, phase3_stats.json, ...
 └── vault/               # design notes (Obsidian)
     ├── Project Overview.md
@@ -308,7 +306,7 @@ PSNR is the mean over σ > 0. The full tables, figures and paired statistics are
 `report/generated/numbers.json` (Phase 1), `phase2.json`, `phase3.json`,
 `phase3_stats.json` and `spectral_loss.json`.
 
-**Phase 1 (protocol v1, M1 vs. M2)** — [`report/study_report.md`](report/study_report.md):
+**Phase 1 (protocol v1, M1 vs. M2)** — summarized in [`report/final_report.pdf`](report/final_report.pdf):
 
 - **Training kernels:** NAFNet and ADMM-EPLL are tied in PSNR (27.48 vs. 27.43 dB); NAFNet is
   better perceptually (LPIPS).
@@ -326,9 +324,9 @@ PSNR is the mean over σ > 0. The full tables, figures and paired statistics are
   deep prior beats EPLL by about 0.27 dB at every texture level (H2 still not supported). Under
   NAFNet's perturbation it sits between NAFNet and EPLL at σ ≥ 5 and is the most stable at σ = 1
   (`scripts/analyze_m3_phase1.py`).
-- **Overfitting check** (`scripts/analyze_overfit.py`, `report/nafnet_overfitting.pdf`): NAFNet
-  does not memorise its training images (train−test gap −0.04 dB vs. −0.08 dB for the EPLL
-  control) but does overfit the training kernels.
+- **Overfitting check** (`scripts/analyze_overfit.py`): NAFNet does not memorise its training
+  images (train−test gap −0.04 dB vs. −0.08 dB for the EPLL control) but does overfit the
+  training kernels.
 
 **Phase 2 (M3, protocol v2, real blur):**
 

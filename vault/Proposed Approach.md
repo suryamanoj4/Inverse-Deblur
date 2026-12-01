@@ -348,7 +348,7 @@ python3 scripts/stability_test.py --data-root data \
 
 **Interpretation.** A positive `drop` at a small ε that is much larger for M1 than M2/M3 supports H3. Because this is a transfer attack, report it as such; it is not a per-method worst-case bound.
 
-**Result (transfer attack, 10 images).** At $\sigma\ge5/255$, ADMM-EPLL loses 2–17× less PSNR and loses less in 99–100% of cells. At $\sigma=1/255$ the picture splits: on $P_1$ EPLL still loses less in 92% of cells, but on $P_2$ it loses less in only 38–41%, because the weak $\sigma=1$ λ amplifies the perturbation. EPLL's absolute PSNR after the attack remains higher than NAFNet's everywhere. H3 is therefore supported at $\sigma\ge5$ and only in distribution at $\sigma=1$; M3 is needed to attribute this to A-awareness rather than prior depth. Details: `report/study_report.md` §7.
+**Result (transfer attack, 10 images).** At $\sigma\ge5/255$, ADMM-EPLL loses 2–17× less PSNR and loses less in 99–100% of cells. At $\sigma=1/255$ the picture splits: on $P_1$ EPLL still loses less in 92% of cells, but on $P_2$ it loses less in only 38–41%, because the weak $\sigma=1$ λ amplifies the perturbation. EPLL's absolute PSNR after the attack remains higher than NAFNet's everywhere. H3 is therefore supported at $\sigma\ge5$ and only in distribution at $\sigma=1$; M3 is needed to attribute this to A-awareness rather than prior depth. Details: the final report.
 
 ---
 
@@ -413,12 +413,12 @@ membership, sampling policy, checkpoint rule, and learned-arm hyperparameters.
 | 3 | `data/degrade.py`, `data/datasets.py`, `protocol/` | ✅ implemented + tested |
 | 3 | `metrics/` (PSNR, SSIM, consistency) | ✅ implemented + tested; LPIPS optional |
 | 4–6 | classical arm (`wiener`, `richardson_lucy`, `fista_tv`, `admm_epll`, `gmm`) | ✅ implemented + tested |
-| 7 | direct arm (`direct/nafnet.py`, `direct/unet.py`, `training/`, `scripts/train_m1.py`, `scripts/eval_m1.py`) | ✅ implemented + tested; M1/M2 complete comparison in `report/study_report.md` |
+| 7 | direct arm (`direct/nafnet.py`, `direct/unet.py`, `training/`, `scripts/train_m1.py`, `scripts/eval_m1.py`) | ✅ implemented + tested; M1/M2 complete comparison in `report/final_report.pdf` |
 | 8 | unrolled arm (`unrolled/usrnet.py`, `unrolled/ista_net.py`, `unrolled/lista.py`, `scripts/train_m3.py`) | ✅ implemented + tested (torch-guarded); trained and evaluated in Phase 2 |
 | 9 | unified evaluation (`evaluation/`, `scripts/evaluate.py`) with paired per-cell baseline | ✅ implemented + tested |
-| 10 | consolidated report (`report/study_report.md`, `report/generated/`) | ✅ M1/M2 + H2/H3/LPIPS results (Phase 1 report); final results in `report/final_report.pdf` |
+| 10 | consolidated report (`report/final_report.pdf`, `report/generated/`) | ✅ M1/M2 + H2/H3/LPIPS results (Phase 1 report); final results in `report/final_report.pdf` |
 | H3 | stability (`metrics/stability.py`, `scripts/stability_test.py`) | ✅ implemented + run (transfer, 10 images); report §7 |
-| Overfit check | `scripts/analyze_overfit.py`, `report/nafnet_overfitting.pdf` | ✅ run: no image memorisation; kernel-distribution overfitting |
+| Overfit check | `scripts/analyze_overfit.py`, `report/final_report.pdf` | ✅ run: no image memorisation; kernel-distribution overfitting |
 | Phase 2 | M3 fixes, synthetic pipeline, kernel library v2, mixture sampler, batched and differentiable M2 solvers (§12.6) | ✅ implemented + tested; run ([[Phase 2 Run Checklist]]); synthetic pipeline unused (gate closed) |
 
 ---
@@ -535,7 +535,7 @@ no-restoration baseline.
 
 | # | Reviewer point | Evidence we already have | Phase 2 response |
 |---|---|---|---|
-| R1a | NAFNet may have **overfit** | No image memorisation: on identical conditions the train−test gap in gain is −0.04 dB for NAFNet vs −0.08 dB for the EPLL control (`report/nafnet_overfitting.pdf`, `scripts/analyze_overfit.py`). Validation PSNR never declines (best at 98k of 100k iterations). What it does overfit is the **training kernels** (gain +5.38 → +2.73 / +2.49 dB on $P_2$). | Report the check; attack the real failure with kernel variety (R2). |
+| R1a | NAFNet may have **overfit** | No image memorisation: on identical conditions the train−test gap in gain is −0.04 dB for NAFNet vs −0.08 dB for the EPLL control (`report/final_report.pdf`, `scripts/analyze_overfit.py`). Validation PSNR never declines (best at 98k of 100k iterations). What it does overfit is the **training kernels** (gain +5.38 → +2.73 / +2.49 dB on $P_2$). | Report the check; attack the real failure with kernel variety (R2). |
 | R1b | NAFNet is **data-hungry** | Untested. More iterations would not help (flat curve); NAFNet beats the smaller U-Net by 0.7 dB on the same data. | Measure it directly (real-data learning curve), then add synthetic images to the training set of **all** arms (§12.2). |
 | R2 | Only **three kernel families** | v1 has isotropic Gaussian, linear motion and defocus disks. | Protocol v2 with 7 families, procedural training pools and real recorded kernels (§12.3). |
 | — | Carried over from mid-evaluation | M3 not trained; σ = 0 is an inverse crime; H3 is a transfer attack only. | Fix and train M3 first; quantize observations in v2; white-box M2 attack stays a follow-up. |

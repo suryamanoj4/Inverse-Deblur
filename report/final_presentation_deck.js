@@ -1110,7 +1110,7 @@ async function build() {
         return [cell(name, { bold: true }), cell(e(m, "true")), cell(e(m, "nearest")), cell(e(m, "delta")),
           cell((g >= 0 ? "+" : "") + f2(g) + " dB", { bold: true, color: g < 0 ? M1 : g > 1 ? M2 : HEX.dk2 })];
       })],
-      { x: 0.6, y: 1.85, w: 8.2, colW: [2.2, 1.4, 1.6, 1.5, 1.5], rowH: PR.nafnet_dc ? 0.47 : 0.5, ...TABLE });
+      { x: 0.6, y: 1.85, w: 8.2, colW: [2.2, 1.4, 1.6, 1.5, 1.5], rowH: PR.nafnet_dc ? 0.42 : 0.45, ...TABLE });
     card(s, 9.1, 1.85, 3.6, 4.2, { name: "probe takeaway" });
     text(s, "Reading it", { x: 9.35, y: 2.0, w: 3.1, h: 0.4, fontSize: 16, bold: true, color: AMBER });
     bullets(s, [
@@ -1118,12 +1118,18 @@ async function build() {
       "In distribution the same nets lose ~8 dB with a random kernel: they rely on it as a key",
       "Through a data step the true kernel is worth +3 to +7 dB, like Wiener",
     ], { x: 9.35, y: 2.45, w: 3.15, h: 3.5, fontSize: 13, color: C.text2 });
-    text(s, "Worth of the true kernel = true − best wrong kernel (nearest, random or delta). 50 test images × 12 unseen kernels × σ ∈ {1, 5, 15, 25}; repeated on 100 images, every worth moves ≤ 0.08 dB.",
-      { x: 0.6, y: 6.55, w: 12.1, h: 0.35, fontSize: 11, color: C.text2 });
+    card(s, 0.6, 5.68, 8.2, 0.92, { fill: "FFF6E5", line: "E9A23B", shadow: false, name: "probe explanation" });
+    text(s, "Fed as an input or a modulation, the kernel becomes a lookup key: it only works for kernels like the training ones. In a data-consistency step, the exact inverse handles every frequency the blur keeps; the network fills in only what was lost, so it transfers to any kernel.",
+      { x: 0.78, y: 5.78, w: 7.85, h: 0.75, fontSize: 12, color: C.text1 });
+    text(s, "Worth = true − best wrong kernel; 50 images × 12 unseen kernels × 4 noise levels; a 100-image repeat moves every worth ≤ 0.08 dB.",
+      { x: 0.6, y: 6.75, w: 12.1, h: 0.25, fontSize: 10.5, color: C.text2 });
   }
   s.addNotes("The observations are always made with the true kernel; only the kernel we tell the method changes. Wiener behaves like " +
     "physics: any wrong kernel costs 3 to 5 dB. The FiLM network on unseen families does better with no-blur or the nearest training " +
-    "kernel than with the truth, so it uses the kernel as a key into learned mappings. A data step restores physical use of the kernel.");
+    "kernel than with the truth, so it uses the kernel as a key into learned mappings. A data step restores physical use of the kernel. " +
+    "In one sentence: fed as an input or a modulation, the kernel becomes a lookup key that only works for kernels like the training ones; " +
+    "in a data-consistency step, the exact inverse handles every frequency the blur keeps and the network only fills in what was lost, " +
+    "which transfers to any kernel.");
 
   // P3-3b: spectral loss
   s = content("The kernel helps where the blur keeps information", "Phase 3 results");

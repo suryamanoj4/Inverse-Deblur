@@ -133,9 +133,9 @@ Full bibliography: [[Proposed Approach]] §13.
 
 ## 9. Status
 
-**Complete (November 2026).** All three phases have been run. Final results: `report/final_report.pdf` and `report/final_presentation.pptx`; the Phase 1 report is `report/study_report.md`.
+**Complete (November 2026).** All three phases have been run. Final results: `report/final_report.pdf` and `report/final_presentation.pptx`; the Phase 1 results are summarized in `report/final_report.pdf`.
 
-**Phase 1 (mid-evaluation, protocol v1, M1 vs. M2).** NAFNet and ADMM-EPLL are tied on the training kernels (27.48 vs. 27.43 dB); on unseen kernels NAFNet loses half its gain and ADMM-EPLL wins every cell, by up to 6.4 dB. Kernel mismatch is supported; the noise and texture parts of H1 and all of H2 are not; H3 holds at σ ≥ 5 under a transfer attack. NAFNet does not memorise its training images but does overfit the training kernels (`report/nafnet_overfitting.pdf`).
+**Phase 1 (mid-evaluation, protocol v1, M1 vs. M2).** NAFNet and ADMM-EPLL are tied on the training kernels (27.48 vs. 27.43 dB); on unseen kernels NAFNet loses half its gain and ADMM-EPLL wins every cell, by up to 6.4 dB. Kernel mismatch is supported; the noise and texture parts of H1 and all of H2 are not; H3 holds at σ ≥ 5 under a transfer attack. NAFNet does not memorise its training images but does overfit the training kernels (`report/final_report.pdf`).
 
 **Phase 2 (reviewer feedback).** NAFNet is not data-hungry: with 50, 100 and 200 training images $P_1$ PSNR spreads over 0.08 dB and the unseen-kernel drop stays, so the synthetic-data gate closed and `syn-v1` was not generated. M3 was fixed and trained: USRNet is +0.27 dB over ADMM-EPLL on v1 $P_1$ with the same small $P_2$ drop (−0.43 vs. −0.41 dB; NAFNet −2.76). Re-scored with M3, the Phase 1 hypotheses keep their verdicts: USRNet's lead over NAFNet shrinks with noise, its deep prior beats EPLL by about 0.27 dB at every texture level (H2 not supported), and under NAFNet's perturbation it sits between NAFNet and EPLL at σ ≥ 5. Protocol v2 (four training families; defocus, ring and ghost as unseen families) and real blur (Levin real captures, Sun et al.) were added. On v2 USRNet (3 seeds) reaches 27.16 / 27.57 dB on $P_1$ / unseen families; on provided real blur EPLL beats the standard USRNet. Run record: [[Phase 2 Run Checklist]].
 
