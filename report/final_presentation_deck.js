@@ -23,6 +23,8 @@ const OUT = path.join(ROOT, "report", "final_presentation.pptx");
 const numbers = JSON.parse(fs.readFileSync(path.join(GEN, "numbers.json")));
 const h3lpips = JSON.parse(fs.readFileSync(path.join(GEN, "h3_lpips.json")));
 const texture = JSON.parse(fs.readFileSync(path.join(GEN, "texture.json"))).sets;
+// M3 (USRNet, ISTA-Net, LISTA) on the Phase 1 views, from scripts/analyze_m3_phase1.py.
+const m3p1 = JSON.parse(fs.readFileSync(path.join(GEN, "m3_phase1.json")));
 // Phase 2 numbers (learning curve, M3 on v1) from scripts/analyze_phase2.py.
 const phase2 = JSON.parse(fs.readFileSync(path.join(GEN, "phase2.json")));
 // Phase 3 numbers (placement ladder, kernel-swap probe, mismatch ablation) from scripts/analyze_phase3.py.
@@ -150,9 +152,9 @@ function content(title, section) {
 const f2 = (v) => v.toFixed(2);
 const SETS = ["P1", "P2_interp", "P2_extrap"];
 
-const METHOD_LABEL = { wiener: "Wiener", rl: "R–L", fista: "FISTA-TV", epll: "ADMM-EPLL", unet: "U-Net", nafnet: "NAFNet" };
+const METHOD_LABEL = { wiener: "Wiener", rl: "R–L", fista: "FISTA-TV", epll: "ADMM-EPLL", unet: "U-Net", nafnet: "NAFNet", usrnet: "USRNet" };
 // One colour per method across every chart: grays for untuned baselines, teal shades for M2, rust shades for M1.
-const METHOD_HEX = { blurred: "1B2030", wiener: "B7BEC9", rl: "7A8699", fista: "8FCFC6", epll: M2, unet: "E3A08F", nafnet: M1 };
+const METHOD_HEX = { blurred: "1B2030", wiener: "B7BEC9", rl: "7A8699", fista: "8FCFC6", epll: M2, unet: "E3A08F", nafnet: M1, usrnet: M3 };
 
 function legendRow(slide, keys, x, y, w) {
   const step = w / keys.length;
@@ -563,9 +565,9 @@ async function build() {
     "Noise levels are always quoted on the 0–255 scale.");
 
   // 10c. PSNR vs noise (study report Figure 1) ------------------------------
-  s = content("PSNR vs noise: networks sink on unseen kernels", "Phase 1 results");
+  s = content("PSNR vs noise: M1 sinks on unseen kernels", "Phase 1 results");
   {
-    const keys = ["blurred", "wiener", "rl", "fista", "epll", "unet", "nafnet"];
+    const keys = ["blurred", "wiener", "rl", "fista", "epll", "unet", "nafnet", "usrnet"];
     const sets = [["P1", "P1 · training kernels"], ["P2_interp", "P2-interp · unseen settings"], ["P2_extrap", "P2-extrap · unseen family"]];
     sets.forEach(([set, title], i) => {
       const x = 0.6 + i * 4.1;
@@ -573,7 +575,8 @@ async function build() {
       const data = keys.map((key) => ({
         name: key === "blurred" ? "Blurred input" : METHOD_LABEL[key],
         labels: ["1", "5", "15", "25"],
-        values: [1, 5, 15, 25].map((sig) => +(key === "blurred" ? numbers.blurred[`${set}/${sig}`] : numbers.mean[key][`${set}/${sig}`]).toFixed(2)),
+        values: [1, 5, 15, 25].map((sig) => +(key === "blurred" ? numbers.blurred[`${set}/${sig}`]
+          : key === "usrnet" ? m3p1.mean.usrnet[`${set}/${sig}`] : numbers.mean[key][`${set}/${sig}`]).toFixed(2)),
       }));
       s.addChart(pres.charts.LINE, data, {
         x, y: 1.8, w: 3.9, h: 4.3, chartColors: keys.map((k) => METHOD_HEX[k]), lineSize: 2, lineDataSymbol: "circle",
@@ -586,18 +589,19 @@ async function build() {
   }
   s.addNotes("Each line is a method; higher is better; the black line is the unrestored image. On the training kernels (left) the teal M2 " +
     "solvers and the rust M1 networks sit together. On unseen kernels (middle, right) the networks fall almost onto the black baseline at low noise, " +
-    "while ADMM-EPLL and FISTA-TV keep their margin. At high noise everything converges.");
+    "while ADMM-EPLL and FISTA-TV keep their margin. The violet line is USRNet (M3, added in Phase 2): a deep prior inside a solver, " +
+    "on top on every set. At high noise everything converges.");
 
   // 11. Main result chart ---------------------------------------------------
-  s = content("Tied on training kernels; M2 wins under mismatch", "Phase 1 results");
+  s = content("Tied in training; physics wins under mismatch", "Phase 1 results");
   const mm = numbers.mismatch;
-  const series = [["NAFNet (M1)", "nafnet"], ["U-Net (M1)", "unet"], ["FISTA-TV (M2)", "fista"], ["ADMM-EPLL (M2)", "epll"]];
+  const series = [["NAFNet (M1)", "nafnet"], ["U-Net (M1)", "unet"], ["FISTA-TV (M2)", "fista"], ["ADMM-EPLL (M2)", "epll"], ["USRNet (M3)", "usrnet"]];
   s.addChart(pres.charts.BAR, series.map(([name, key]) => ({
-    name, labels: ["P1 (training)", "P2-interp", "P2-extrap"], values: mm[key].gain.map((v) => +v.toFixed(2)),
+    name, labels: ["P1 (training)", "P2-interp", "P2-extrap"], values: (key === "usrnet" ? m3p1.gain.usrnet : mm[key].gain).map((v) => +v.toFixed(2)),
   })), {
     x: 0.6, y: 1.4, w: 7.6, h: 5.3, barDir: "col", barGrouping: "clustered", barGapWidthPct: 60,
-    chartColors: [M1, "E3A08F", "8FCFC6", M2], showValue: true, dataLabelPosition: "outEnd",
-    dataLabelFormatCode: "0.0", showLegend: true, legendPos: "b", valAxisMinVal: 0, valAxisMaxVal: 6,
+    chartColors: [M1, "E3A08F", "8FCFC6", M2, M3], showValue: true, dataLabelPosition: "outEnd",
+    dataLabelFormatCode: "0.0", showLegend: true, legendPos: "b", valAxisMinVal: 0, valAxisMaxVal: 6, dataLabelFontSize: 10,
     showValAxisTitle: true, valAxisTitle: "Gain over blurred input (dB, mean σ > 0)",
     showTitle: false, ...CHART_TEXT,
   });
@@ -605,7 +609,7 @@ async function build() {
   const stat = [
     [`${f2(p1Naf)} vs ${f2(p1Epll)}`, "dB on P1: NAFNet vs ADMM-EPLL, a tie"],
     ["+6.4 dB", "largest ADMM-EPLL win (P2-interp, σ = 1); all P2 differences p < 10⁻⁴"],
-    ["½", "of NAFNet's gain lost on unseen kernels; ADMM-EPLL keeps almost all"],
+    ["½", "of NAFNet's gain lost on unseen kernels; ADMM-EPLL and USRNet (M3) keep almost all"],
   ];
   for (let i = 0; i < 3; i++) {
     const y = 1.5 + i * 1.75;
@@ -615,37 +619,38 @@ async function build() {
     text(s, stat[i][1], { x: 8.8, y: y + 0.78, w: 3.7, h: 0.65, fontSize: 13, color: C.text2 });
   }
   s.addNotes("Gain over the blurred input, averaged over noise levels. On the training kernels NAFNet and ADMM-EPLL are tied. " +
-    "On unseen kernels the networks lose about half their gain while the physics-aware solvers keep it. The per-sigma specialists " +
+    "On unseen kernels the data-only networks lose about half their gain while the physics-aware solvers keep it; USRNet (M3), " +
+    "added in Phase 2, is best everywhere and keeps its gain like EPLL. The per-sigma specialists " +
     "gain at most 0.25 dB, so the networks are missing the kernel, not the noise level. The failure is concentrated on unseen motion directions.");
 
   // 11b. Where M1 fails -----------------------------------------------------
-  s = content("Where M1 fails, and why we trust M2", "Phase 1 results");
+  s = content("Where M1 fails, and why we trust physics", "Phase 1 results");
   {
     const fam = numbers.family;
     const groups = [["P1/gaussian", "Gaussian (train)"], ["P1/motion", "Motion (train)"], ["P2_interp/gaussian", "Gaussian (new)"],
       ["P2_interp/motion", "Motion (new)"], ["P2_extrap/defocus", "Defocus (new)"]];
     text(s, "PSNR by kind of blur (mean over σ > 0)", { x: 0.6, y: 1.4, w: 6.6, h: 0.4, fontSize: 15, bold: true });
-    s.addChart(pres.charts.BAR, ["blurred", "epll", "nafnet"].map((key) => ({
+    s.addChart(pres.charts.BAR, ["blurred", "epll", "usrnet", "nafnet"].map((key) => ({
       name: key === "blurred" ? "Blurred input" : METHOD_LABEL[key], labels: groups.map((g) => g[1]),
-      values: groups.map((g) => +fam[key][g[0]].toFixed(1)),
+      values: groups.map((g) => +(key === "usrnet" ? m3p1.family.usrnet : fam[key])[g[0]].toFixed(1)),
     })), {
       x: 0.6, y: 1.8, w: 6.6, h: 4.2, barDir: "col", barGrouping: "clustered", barGapWidthPct: 50,
-      chartColors: [METHOD_HEX.blurred, M2, M1], showValue: true, dataLabelPosition: "outEnd", dataLabelFormatCode: "0.0",
+      chartColors: [METHOD_HEX.blurred, M2, M3, M1], showValue: true, dataLabelPosition: "outEnd", dataLabelFormatCode: "0.0",
       showLegend: true, legendPos: "b", valAxisMinVal: 18, valAxisMaxVal: 30, showTitle: false, ...CHART_TEXT,
-      dataLabelFontSize: 10, catAxisLabelFontSize: 11,
+      dataLabelFontSize: 8, catAxisLabelFontSize: 11,
     });
     const res = numbers.residual_255;
     text(s, "Data consistency at σ = 1 (lower is better)", { x: 7.6, y: 1.4, w: 5.1, h: 0.4, fontSize: 15, bold: true });
-    s.addChart(pres.charts.BAR, ["epll", "nafnet"].map((key) => ({
+    s.addChart(pres.charts.BAR, ["epll", "usrnet", "nafnet"].map((key) => ({
       name: METHOD_LABEL[key], labels: ["P1", "P2-interp", "P2-extrap"],
-      values: ["P1", "P2_interp", "P2_extrap"].map((set) => +res[key][`${set}/1`].toFixed(2)),
+      values: ["P1", "P2_interp", "P2_extrap"].map((set) => +(key === "usrnet" ? m3p1.residual.usrnet[set] : res[key][`${set}/1`]).toFixed(2)),
     })), {
       x: 7.6, y: 1.8, w: 5.1, h: 3.3, barDir: "col", barGrouping: "clustered", barGapWidthPct: 60,
-      chartColors: [M2, M1], showValue: true, dataLabelPosition: "outEnd", dataLabelFormatCode: "0.0",
+      chartColors: [M2, M3, M1], showValue: true, dataLabelPosition: "outEnd", dataLabelFormatCode: "0.0",
       showLegend: true, legendPos: "b", valAxisMinVal: 0, valAxisMaxVal: 5, showValAxisTitle: true,
       valAxisTitle: "residual RMSE (×1/255)", showTitle: false, ...CHART_TEXT,
     });
-    text(s, "A consistent restoration leaves about the noise level (1). On unseen kernels NAFNet leaves 3–4×: its output, blurred again, does not match what was recorded.",
+    text(s, "A consistent restoration leaves about the noise level (1), as EPLL and USRNet do. On unseen kernels NAFNet leaves 3–4×: its output, blurred again, does not match what was recorded.",
       { x: 7.6, y: 5.2, w: 5.1, h: 1.0, fontSize: 13, color: C.text2 });
     text(s, "Unseen Gaussian widths cost NAFNet 0.7 dB; unseen motion directions cost it 3.6 dB, leaving it just above the blurred input.",
       { x: 0.6, y: 6.1, w: 6.6, h: 0.7, fontSize: 13, color: C.text2 });
@@ -741,7 +746,7 @@ async function build() {
     "unseen kernels. Robustness comes from the known blur model, not from prior capacity.");
 
   // 13. H3 chart -----------------------------------------------------------
-  s = content("H3: M2 resists NAFNet's perturbations at σ ≥ 5", "Phase 1 results");
+  s = content("H3: M2 and M3 resist NAFNet's attack at σ ≥ 5", "Phase 1 results");
   const h3 = h3lpips.h3;
   const sig = ["1", "5", "15", "25"];
   s.addChart(pres.charts.BAR, [
@@ -753,61 +758,71 @@ async function build() {
     showLegend: true, legendPos: "b", valAxisMinVal: 0, showValAxisTitle: true,
     valAxisTitle: "PSNR drop (dB), P2-interp, ε = 1% of ‖y‖", showTitle: false, ...CHART_TEXT,
   });
+  const h3m3 = m3p1.h3.P2_interp;
   const h3cards = [
     ["2–17× smaller", "drop for ADMM-EPLL at σ ≥ 5/255 under NAFNet's attack, in 99–100% of cells", M2],
-    ["σ = 1: not stable", "perturbation ≈ noise; weakly regularised EPLL amplifies it (holds on P1, reverses on P2)", M1],
+    ["USRNet (M3) in between", `Same attack, rerun with USRNet: at σ = 5 NAFNet ${f2(h3m3.m1_nafnet["5"])}, USRNet ${f2(h3m3.m3_usrnet["5"])}, EPLL ${f2(h3m3.m2_admm_epll["5"])} dB`, M3],
+    ["σ = 1: not stable", `perturbation ≈ noise; weakly regularised EPLL amplifies it. USRNet is most stable here (${f2(h3m3.m3_usrnet["1"])} vs ${f2(h3m3.m2_admm_epll["1"])} dB)`, M1],
     ["White-box: ~2×", "Attacked through its own solver (10 images, P1), EPLL drops 4.4 dB at σ = 5 vs NAFNet's 8.6", HEX.dk2],
   ];
-  for (let i = 0; i < 3; i++) {
-    const y = 1.5 + i * 1.75;
-    card(s, 8.35, y, 4.35, 1.5, { name: `h3 card ${i + 1}` });
-    text(s, h3cards[i][0], { x: 8.6, y: y + 0.15, w: 3.9, h: 0.5, fontSize: 22, bold: true, color: h3cards[i][2],
+  for (let i = 0; i < h3cards.length; i++) {
+    const y = 1.4 + i * 1.33;
+    card(s, 8.35, y, 4.35, 1.2, { name: `h3 card ${i + 1}` });
+    text(s, h3cards[i][0], { x: 8.6, y: y + 0.08, w: 3.9, h: 0.42, fontSize: 18, bold: true, color: h3cards[i][2],
       fontFace: THEME.headFontFace });
-    text(s, h3cards[i][1], { x: 8.6, y: y + 0.7, w: 3.9, h: 0.75, fontSize: 13, color: C.text2 });
+    text(s, h3cards[i][1], { x: 8.6, y: y + 0.5, w: 3.9, h: 0.66, fontSize: 11.5, color: C.text2 });
   }
   s.addNotes("We optimise a small perturbation to break NAFNet, then give the same perturbed image to ADMM-EPLL. " +
     "From sigma 5 up, the solver barely notices it. At sigma 1 the perturbation is as large as the noise, and the solver, tuned for " +
     "almost no regularisation, amplifies it. Because the attack targets NAFNet, this is not a worst case for M2. A small white-box " +
     "check attacks M2 through a reduced-iteration copy of its own solver (10 images, 6 training kernels, sigma 5 and 15, 1% budget): " +
     "ADMM-EPLL drops 4.39 / 1.29 dB and FISTA-TV 2.29 / 1.05, against 8.55 / 3.46 for NAFNet under its own attack (same 10 images, all P1 kernels). " +
-    "M2 stays more stable, but by about 2 to 4 times, not up to 17.");
+    "M2 stays more stable, but by about 2 to 4 times, not up to 17. A rerun of the same transfer attack that also feeds the " +
+    "perturbed image to USRNet (M3, same 10 images) puts it between the two from sigma 5 up, and makes it the most stable at sigma 1: " +
+    "physics-awareness gives most of the stability, the shallow GMM prior a little more.");
 
   // 14. H2 + LPIPS ---------------------------------------------------------
   s = content("Two surprises: texture (H2) and perceptual quality", "Phase 1 results");
   const terc = ["low", "medium", "high"];
   s.addChart(pres.charts.BAR, [{
-    name: "NAFNet − ADMM-EPLL", labels: terc.map((t) => `${t} texture`),
+    name: "NAFNet (M1) − ADMM-EPLL", labels: terc.map((t) => `${t} texture`),
     values: terc.map((t) => +(texture.P1[t].nafnet - texture.P1[t].epll).toFixed(2)),
+  }, {
+    name: "USRNet (M3) − ADMM-EPLL", labels: terc.map((t) => `${t} texture`),
+    values: terc.map((t) => +(m3p1.texture.P1[t].usrnet - m3p1.texture.P1[t].epll).toFixed(2)),
   }], {
-    x: 0.6, y: 1.75, w: 5.9, h: 4.3, barDir: "col", chartColors: [M1], showValue: true,
-    dataLabelPosition: "outEnd", dataLabelFormatCode: "+0.00;-0.00", showLegend: false, valAxisMinVal: -0.1,
-    valAxisMaxVal: 0.2, showValAxisTitle: true, valAxisTitle: "PSNR difference on P1 (dB)", showTitle: false,
+    x: 0.6, y: 1.5, w: 5.9, h: 4.5, barDir: "col", barGrouping: "clustered", chartColors: [M1, M3], showValue: true,
+    dataLabelPosition: "outEnd", dataLabelFormatCode: "+0.00;-0.00", showLegend: true, legendPos: "b", valAxisMinVal: -0.1,
+    valAxisMaxVal: 0.35, showValAxisTitle: true, valAxisTitle: "PSNR difference on P1 (dB)", showTitle: false,
     ...CHART_TEXT,
   });
-  text(s, "H2 not supported: NAFNet's lead comes from smooth images (ρ = −0.54, p < 10⁻¹⁶); no texture effect under mismatch",
-    { x: 0.6, y: 6.1, w: 5.9, h: 0.75, fontSize: 13, color: C.text2 });
+  text(s, "H2 not supported: NAFNet's lead comes from smooth images (ρ = −0.54); USRNet's deep prior wins by the same ~0.27 dB at every texture level",
+    { x: 0.6, y: 6.1, w: 5.9, h: 0.75, fontSize: 12.5, color: C.text2 });
   text(s, "Mean LPIPS (lower is better)", { x: 7.0, y: 1.5, w: 5.7, h: 0.4, fontSize: 17, bold: true });
   const lp = h3lpips.lpips;
-  const lrows = [["NAFNet", "nafnet", M1], ["U-Net", "unet", "E3A08F"], ["ADMM-EPLL", "admm_epll", M2], ["FISTA-TV", "fista_tv", "8FCFC6"]];
+  const lrows = [["NAFNet", "nafnet", M1], ["U-Net", "unet", "E3A08F"], ["ADMM-EPLL", "admm_epll", M2], ["FISTA-TV", "fista_tv", "8FCFC6"], ["USRNet", "usrnet", M3]];
+  const lpv = (set, key) => (key === "usrnet" ? m3p1.lpips.usrnet[set] : lp[set].mean[key]);
   const header = [{ text: "", options: { fill: { color: C.text1 } } }].concat(
     ["P1", "P2-interp", "P2-extrap"].map((h) => ({ text: h, options: { bold: true, color: C.background1, fill: { color: C.text1 }, align: "center" } })));
   const rows = [header].concat(lrows.map(([label, key]) => {
     const cells = ["P1", "P2_interp", "P2_extrap"].map((set) => {
-      const values = lp[set].mean, best = Math.min(...Object.values(values));
-      return { text: values[key].toFixed(3), options: { align: "center", bold: values[key] === best,
-        color: values[key] === best ? C.accent2 : C.text1 } };
+      const best = Math.min(...lrows.map(([, k]) => lpv(set, k))), v = lpv(set, key);
+      return { text: v.toFixed(3), options: { align: "center", bold: v === best,
+        color: v === best ? C.accent2 : C.text1 } };
     });
     return [{ text: label, options: { bold: true } }].concat(cells);
   }));
   s.addTable(rows, { x: 7.0, y: 2.0, w: 5.7, colW: [1.65, 1.35, 1.35, 1.35], fontSize: 14, color: C.text1,
-    rowH: 0.5, border: { type: "solid", pt: 0.5, color: "D5DAE1" }, valign: "middle" });
+    rowH: 0.45, border: { type: "solid", pt: 0.5, color: "D5DAE1" }, valign: "middle" });
   bullets(s, [
     "In distribution the networks are perceptually best, even where PSNR is tied",
-    "Under mismatch FISTA-TV is perceptually best: EPLL wins PSNR, TV keeps sharper edges",
-  ], { x: 7.0, y: 4.75, w: 5.7, h: 1.5, fontSize: 14 });
+    "Under mismatch USRNet (P2-interp) and FISTA-TV (P2-extrap) are perceptually best; EPLL wins PSNR, TV keeps sharper edges",
+  ], { x: 7.0, y: 4.85, w: 5.7, h: 1.6, fontSize: 13 });
   s.addNotes("Two results went against expectations. First, the deep network's small in-distribution advantage comes from smooth " +
     "images, the opposite of H2. Second, LPIPS ranks things differently from PSNR: NAFNet is perceptually best on the training kernels, " +
-    "and on unseen kernels the TV solver is best, even though ADMM-EPLL has the higher PSNR. The physics-aware arm wins under mismatch by both metrics.");
+    "and on unseen kernels USRNet or the TV solver is best, even though ADMM-EPLL has the higher PSNR. The physics-aware arms win under mismatch by both metrics. " +
+    "With M3 we can test H2 as stated: USRNet, a deep prior inside a solver, beats the shallow GMM prior by about 0.27 dB in every texture tercile " +
+    "(Spearman rho near 0), so the deep prior helps everywhere, not specifically on texture.");
 
   // 14b. Inverse crime ------------------------------------------------------
   s = content("A trap we caught: the σ = 0 inverse crime", "Phase 1 results");
@@ -838,26 +853,45 @@ async function build() {
     "which is meaningless. Rounding to 8 bits, as any real camera does, exposes it. This is why the noiseless condition is excluded from our claims.");
 
   // 15. Scorecard ----------------------------------------------------------
-  s = content("Phase 1 hypothesis scorecard (M1 vs M2)", "Phase 1 results");
-  const score = [
-    ["H1", "Gap grows with kernel mismatch", "Supported", "tied on P1 → +2 to +6 dB for M2 on P2", HEX.accent6],
-    ["H1", "Gap grows with noise", "Not supported", "M2's advantage shrinks as noise grows", M1],
-    ["H1", "Gap grows with texture", "Weak", "in distribution only", AMBER],
-    ["H2", "Deep prior wins on texture", "Not supported", "NAFNet's lead comes from smooth images", M1],
-    ["H3", "Physics-aware arm resists perturbations", "Supported at σ ≥ 5", "2–17× smaller drop (~2× white-box); reversed at σ = 1", HEX.accent6],
-  ];
-  for (let i = 0; i < score.length; i++) {
-    const y = 1.5 + i * 0.98;
-    card(s, 0.6, y, 12.1, 0.82, { name: `score row ${i + 1}`, shadow: false });
-    pill(s, score[i][0], 0.85, y + 0.24, 0.7, C.text1);
-    text(s, score[i][1], { x: 1.8, y: y + 0.18, w: 4.5, h: 0.46, fontSize: 16, bold: true, valign: "middle" });
-    pill(s, score[i][2], 6.4, y + 0.24, 2.1, score[i][4]);
-    text(s, score[i][3], { x: 8.75, y: y + 0.18, w: 3.8, h: 0.46, fontSize: 14, color: C.text2, valign: "middle" });
+  s = content("Hypothesis scorecard: M1 vs M2, then with M3", "Phase 1 results");
+  {
+    const g3 = m3p1.gain.usrnet;
+    const um = (set, sig) => m3p1.mean.usrnet[`${set}/${sig}`] - numbers.mean.nafnet[`${set}/${sig}`];
+    const ut = (t) => m3p1.texture.P1[t].usrnet - texture.P1[t].nafnet;
+    const ue = (t) => m3p1.texture.P1[t].usrnet - m3p1.texture.P1[t].epll;
+    const h3m3 = m3p1.h3.P2_interp;
+    const sgn = (v) => `${v >= 0 ? "+" : "−"}${f2(Math.abs(v))}`;
+    const YES = HEX.accent6, NO = M1;
+    const score = [
+      ["H1", "Gap grows with kernel mismatch", ["Supported", YES], ["Supported", YES],
+        `M2: tie on P1 → +2 to +6 dB on P2. M3 keeps its gain: ${f2(g3[0])} → ${f2(g3[1])} / ${f2(g3[2])} dB`],
+      ["H1", "Gap grows with noise", ["Not supported", NO], ["Not supported", NO],
+        `Advantage shrinks with noise; USRNet − NAFNet on P1: ${sgn(um("P1", 1))} at σ = 1, ${sgn(um("P1", 25))} at σ = 25`],
+      ["H1", "Gap grows with texture", ["Weak", AMBER], ["Weak", AMBER],
+        `In distribution only; USRNet − NAFNet ${sgn(ut("low"))} (low) → ${sgn(ut("high"))} dB (high texture)`],
+      ["H2", "Deep prior wins on texture", ["Not supported", NO], ["Not supported", NO],
+        `USRNet's deep prior beats EPLL's by ${sgn(ue("low"))} / ${sgn(ue("medium"))} / ${sgn(ue("high"))} dB: everywhere, not on texture`],
+      ["H3", "Physics-aware arm resists perturbations", ["σ ≥ 5", YES], ["Partly", AMBER],
+        `σ = 5 drop: NAFNet ${f2(h3m3.m1_nafnet["5"])}, USRNet ${f2(h3m3.m3_usrnet["5"])}, EPLL ${f2(h3m3.m2_admm_epll["5"])} dB; EPLL ~2× white-box`],
+    ];
+    text(s, "M1 vs M2", { x: 5.55, y: 1.3, w: 1.75, h: 0.3, fontSize: 12, bold: true, color: C.text2, align: "center" });
+    text(s, "M3 (USRNet)", { x: 7.4, y: 1.3, w: 1.75, h: 0.3, fontSize: 12, bold: true, color: M3, align: "center" });
+    for (let i = 0; i < score.length; i++) {
+      const y = 1.65 + i * 0.95;
+      card(s, 0.6, y, 12.1, 0.82, { name: `score row ${i + 1}`, shadow: false });
+      pill(s, score[i][0], 0.8, y + 0.24, 0.6, C.text1);
+      text(s, score[i][1], { x: 1.55, y: y + 0.12, w: 3.9, h: 0.58, fontSize: 14.5, bold: true, valign: "middle" });
+      pill(s, score[i][2][0], 5.55, y + 0.24, 1.75, score[i][2][1]);
+      pill(s, score[i][3][0], 7.4, y + 0.24, 1.75, score[i][3][1]);
+      text(s, score[i][4], { x: 9.3, y: y + 0.05, w: 3.3, h: 0.72, fontSize: 11, color: C.text2, valign: "middle" });
+    }
   }
-  text(s, "Phase 2 adds M3 (deep prior with physics) to test H1 and H2 as stated; Phase 3 asks why the kernel helps only in some forms.",
-    { x: 0.6, y: 6.45, w: 12.1, h: 0.4, fontSize: 13, color: C.text2 });
+  text(s, "M3 (Phase 2) puts a deep prior inside a solver, testing H1 and H2 as stated. Phase 3 asks why the kernel helps only in some forms.",
+    { x: 0.6, y: 6.5, w: 12.1, h: 0.4, fontSize: 13, color: C.text2 });
   s.addNotes("Kernel mismatch is the solid, headline result. The noise and texture parts of H1 and all of H2 did not hold for M1 versus M2. " +
-    "H3 holds from sigma 5 up under a transfer attack. These are honest negative results, and they motivated Phase 2.");
+    "H3 holds from sigma 5 up under a transfer attack. With M3 (USRNet) the verdicts do not change: physics keeps the gain under " +
+    "mismatch, the advantage still shrinks with noise, and the deep prior wins uniformly rather than on texture. USRNet sits between " +
+    "NAFNet and EPLL under NAFNet's perturbations, so the shallow prior adds some stability of its own.");
 
 
   // 15b. Phase 2: learning curve ------------------------------------------
