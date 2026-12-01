@@ -373,6 +373,10 @@ budget; PSNR on the unseen families ($P_2$-extrap), mean ± std over 3 seeds:
   no-kernel NAFNet falls with the fraction of the spectrum where |K| < 0.1 (Spearman ρ from
   −0.92 for FiLM to −0.99 for USRNet; n = 12 kernels, and spectral loss also grows with kernel
   size, ρ = 0.58).
+- **Per family** (`scripts/analyze_final_tables.py`, with 95% bootstrap intervals): FiLM is worst on
+  defocus (14.74 dB, 5.3 dB below the blurred input) and rings; with a data step FiLM and no-FiLM tie
+  on ghosts but FiLM loses 2.7 dB on defocus and 2.1 dB on rings, the families whose spectra the blur
+  destroys most.
 - **Linear-filter test** (`scripts/analyze_linear_filter.py`): a filter shared by all kernels
   explains R² 0.13 of what NAFNet adds, a per-kernel filter 0.77 (10 images; 0.12 / 0.74 on
   50 images). NAFNet adapts to the kernel; the pre-registered "one fixed filter" explanation

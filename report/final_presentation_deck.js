@@ -924,6 +924,7 @@ async function build() {
   }
   s.addNotes("The reviewer suggested NAFNet was data-hungry. We retrained it on nested subsets of 50 and 100 of the 200 training images, " +
     "same protocol and iterations. Test PSNR moves by less than 0.1 dB on the training kernels and the unseen-kernel drop is the same. " +
+    "NAFNet also does not memorise its training images: its train-minus-test gap is only 0.04 dB beyond an EPLL control; it overfits the training kernels, not the images. " +
     "More data of the same kind does not help, so the go/no-go gate for generating synthetic images is closed. The DIV2K control (200 BSDS + 800 DIV2K images, half the batches each) confirms it: +0.02 dB on the training kernels and an unseen-kernel drop of −2.87 dB, against −2.76 for BSDS only.");
 
   // 15c. Phase 2: M3 --------------------------------------------------------
@@ -1049,7 +1050,7 @@ async function build() {
     "A single FFT data step turns the kernel into a help; four unrolled stages close almost all of the gap to USRNet on unseen families " +
     (uTie ? "and tie with it, so USRNet's advantage is the placement, not its particular architecture. "
       : `(${f2(uGap)} dB, significant over 200 images), so the placement carries most of the gain; the unrolled seeds' standard deviation on unseen families is ${f2(SD.nafnet_unrolled ? SD.nafnet_unrolled.std.P2_extrap : 0)} dB; the seed that stopped early generalised best. `) +
-    "Errors are standard deviations over training seeds; tests pair test images.");
+    "Errors are standard deviations over training seeds; tests pair test images. Per family: FiLM is worst on defocus, 14.7 dB, which is 5.3 dB below the blurred input; with a data step, FiLM and no-FiLM tie on ghosts but FiLM loses 2.7 dB on defocus and 2.1 on rings.");
 
   // P3-2b: U-Net ladder (only once the second-backbone runs exist)
   if (LU.unet && LU.unet_concat && LU.unet_film && LU.kunet) {
